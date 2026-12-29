@@ -81,10 +81,11 @@ enum LinkDetector {
         return short.contains(host)
     }
 
-    /// 规范化：小写 scheme/host，去掉片段，保留必要查询参数。
+    /// 规范化：统一升级为 https、小写 scheme/host，去掉片段，保留必要查询参数。
     static func normalize(_ url: URL) -> URL {
         guard var comps = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return url }
-        comps.scheme = comps.scheme?.lowercased()
+        // 所有支持平台均使用 https；统一升级，避免无 scheme 链接被回退解析为 http。
+        comps.scheme = "https"
         comps.host = comps.host?.lowercased()
         comps.fragment = nil
         return comps.url ?? url
