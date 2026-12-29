@@ -21,7 +21,8 @@ struct SettingsView: View {
     }
 
     private func generalSection(_ settings: SettingsStore) -> some View {
-        Section {
+        @Bindable var settings = settings
+        return Section {
             Toggle(isOn: $settings.autoDetectClipboard) {
                 Label {
                     VStack(alignment: .leading, spacing: 2) {
@@ -52,7 +53,8 @@ struct SettingsView: View {
     }
 
     private func authorizationSection(_ settings: SettingsStore) -> some View {
-        Section {
+        @Bindable var settings = settings
+        return Section {
             SecureField("X API Bearer Token", text: $settings.xBearerToken)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
