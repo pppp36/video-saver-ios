@@ -1,0 +1,98 @@
+name: build-ipa
+
+on:
+  push:
+    branches: [ main, master, video-saver ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-26-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          sw_vers
+          uname -m
+
+      - name: Install xcodegen
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build and run unit tests
+        run: |
+          set -o pipefail
+          DEVICE_ID=$(xcrun simctl list devices available | grep -E 'iPhone' | grep -oE '[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}' | head -n 1)
+          echo "Using simulator: $DEVICE_ID"
+          xcodebuild test \
+            -project VideoSaver.xcodeproj \
+            -scheme VideoSaver \
+            -destination "platform=iOS Simulator,id=$DEVICE_ID" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-test.log
+
+      - name: Archive (unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild archive \
+            -project VideoSaver.xcodeproj \
+            -scheme VideoSaver \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/VideoSaver.xcarchive \
+            -derivedDataPath build/DerivedData \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_IDENTITY="" CODE_SIGNING_REQUIRED=NO CODE_SIGNING_ALLOWED=NO 2>&1 | tee xcodebuild-archive.log
+
+      - name: Verify app bundle
+        run: |
+          APP=build/VideoSaver.xcarchive/Products/Applications/VideoSaver.app
+          test -d "$APP"
+          ls -la "$APP"
+          du -sh "$APP"
+
+      - name: Package unsigned IPA
+        run: |
+          APP=build/VideoSaver.xcarchive/Products/Applications/VideoSaver.app
+          rm -rf Payload ipa
+          mkdir -p Payload ipa
+          cp -R "$APP" Payload/
+          zip -qry ipa/VideoSaver-unsigned.ipa Payload
+          shasum -a 256 ipa/VideoSaver-unsigned.ipa | tee ipa/SHA256.txt
+          ls -lh ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-saver-unsigned-ipa
+          path: ipa/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload generated Xcode project
+        uses: actions/upload-artifact@v4
+        with:
+          name: video-saver-xcodeproj
+          path: |
+            VideoSaver.xcodeproj
+            project.yml
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-logs
+          path: "*.log"
+          retention-days: 14

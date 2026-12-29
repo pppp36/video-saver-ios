@@ -1,0 +1,69 @@
+name: VideoSaver
+options:
+  bundleIdPrefix: com.videosaver
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0.0
+    IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+
+targets:
+  VideoSaver:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: VideoSaver
+        excludes:
+          - "Resources/Info.plist"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.videosaver.app
+        INFOPLIST_FILE: VideoSaver/Resources/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        MTL_ENABLE_DEBUG_INFO: NO
+        SWIFT_OPTIMIZATION_LEVEL: "-O"
+    dependencies:
+      - sdk: AVKit.framework
+      - sdk: AVFoundation.framework
+      - sdk: Photos.framework
+      - sdk: Security.framework
+
+  VideoSaverTests:
+    type: bundle.unit-test
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: VideoSaverTests
+    dependencies:
+      - target: VideoSaver
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.videosaver.app.tests
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/VideoSaver.app/VideoSaver"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  VideoSaver:
+    build:
+      targets:
+        VideoSaver: all
+        VideoSaverTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - VideoSaverTests
+    archive:
+      config: Release
