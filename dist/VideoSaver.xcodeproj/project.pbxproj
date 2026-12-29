@@ -21,6 +21,7 @@
 		4C75B1C91698CF9877B71FE5 /* InstagramParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7796A6F63B1140A2294ED57A /* InstagramParser.swift */; };
 		4E84F99ADE94309F7C3BDE5B /* SettingsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2213F506D44D6713E4BE2E5C /* SettingsStore.swift */; };
 		54745C15BFE14C24AFD2B7C8 /* PlatformGlyph.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B82971ECCFD7D7203D1075 /* PlatformGlyph.swift */; };
+		595202144657BEF1451BF7DF /* HTMLSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C182A07D471451457C20F72 /* HTMLSupport.swift */; };
 		6056E4083EC96B5300D81690 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 7BF47A82C2C89D346AD2A098 /* Assets.xcassets */; };
 		631CF4AE19B5BB66286470C3 /* DownloadManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D99BEE5D782105220AB0E8 /* DownloadManager.swift */; };
 		63E70D92403834FB445F32AC /* RedirectResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87F112C053F0ABD935DFE5E4 /* RedirectResolver.swift */; };
@@ -83,6 +84,7 @@
 		32AAA259E405FB8DDA8370CC /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		45B5132A357D2192FDBA9DE1 /* VideoSaverApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoSaverApp.swift; sourceTree = "<group>"; };
 		4C03FFD30D8AB3CC83390459 /* AppTab.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppTab.swift; sourceTree = "<group>"; };
+		4C182A07D471451457C20F72 /* HTMLSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTMLSupport.swift; sourceTree = "<group>"; };
 		4F10CC5021EE029F835BC4F6 /* StringExtensions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StringExtensions.swift; sourceTree = "<group>"; };
 		515D0E56D5DAD0A1A74BE881 /* DouyinParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DouyinParser.swift; sourceTree = "<group>"; };
 		53DB6F606FD7F0C50B8E1974 /* NetworkClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkClient.swift; sourceTree = "<group>"; };
@@ -269,6 +271,7 @@
 				F45D588D334E496215125700 /* DownloadTask.swift */,
 				6465E6433E6C5BCC78CD2A72 /* Formatters.swift */,
 				79E482D291B9AB5A6F1721F3 /* HistoryStore.swift */,
+				4C182A07D471451457C20F72 /* HTMLSupport.swift */,
 				BE2051FC7929D2C808361777 /* KeychainStore.swift */,
 				208AB043E8E7B5A96EEF6AFC /* LinkDetector.swift */,
 				53DB6F606FD7F0C50B8E1974 /* NetworkClient.swift */,
@@ -398,6 +401,7 @@
 				224DA01C7E6C4069D6F138C8 /* DownloadsView.swift in Sources */,
 				6DFC2A6D5F57B19AC73D9A92 /* Formatters.swift in Sources */,
 				7D437BC8DDECAD4C22F5741B /* GlassCard.swift in Sources */,
+				595202144657BEF1451BF7DF /* HTMLSupport.swift in Sources */,
 				EF8C07CDBFCFF8B7D533C84A /* HistoryStore.swift in Sources */,
 				64ACF1041FAFD8E53E6078C1 /* HistoryView.swift in Sources */,
 				40B1BA1874F5A4E645C05EF6 /* HomeView.swift in Sources */,
@@ -553,7 +557,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -639,7 +643,7 @@
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
-				MARKETING_VERSION = 1.0.0;
+				MARKETING_VERSION = 1.0.1;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;

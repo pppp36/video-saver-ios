@@ -150,4 +150,21 @@ enum HTMLSupport {
         guard let height, height >= 240 else { return nil }
         return height >= 2160 ? "4K" : "\(height)p"
     }
+
+    /// 从播放地址里推断清晰度，例如 `...?ratio=720p&...` 或 `.../1080x1920/...`。
+    static func heightFromPlayURL(_ url: URL) -> Int? {
+        let text = url.absoluteString
+        let ns = text as NSString
+        if let regex = try? NSRegularExpression(pattern: #"ratio=(\d{3,4})p"#),
+           let match = regex.firstMatch(in: text, options: [], range: NSRange(location: 0, length: ns.length)) {
+            return Int(ns.substring(with: match.range(at: 1)))
+        }
+        if let regex = try? NSRegularExpression(pattern: #"/(\d{3,4})x(\d{3,4})/"#),
+           let match = regex.firstMatch(in: text, options: [], range: NSRange(location: 0, length: ns.length)),
+           let w = Int(ns.substring(with: match.range(at: 1))),
+           let h = Int(ns.substring(with: match.range(at: 2))) {
+            return min(w, h)
+        }
+        return nil
+    }
 }

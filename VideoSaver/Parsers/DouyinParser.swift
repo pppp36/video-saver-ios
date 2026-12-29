@@ -144,9 +144,10 @@ struct DouyinParser: VideoParser {
             for key in ["play_addr", "play_addr_h264", "play_addr_265", "download_addr"] {
                 if let playAddr = video[key] as? [String: Any], let rawURL = HTMLSupport.firstURL(in: playAddr) {
                     let finalURL = removeWatermark(rawURL)
-                    let height = (playAddr["height"] as? Int) ?? (video["height"] as? Int)
+                    let urlHeight = HTMLSupport.heightFromPlayURL(finalURL)
+                    let height = urlHeight ?? (playAddr["height"] as? Int) ?? (video["height"] as? Int)
                     let width = (playAddr["width"] as? Int) ?? (video["width"] as? Int)
-                    let shortSide = height.map { min($0, width ?? $0) }
+                    let shortSide = height.map { h in width.map { min($0, h) } ?? h }
                     let quality = VideoAsset.classify(resolution: shortSide.map { (width: $0, height: $0) })
                     let label = HTMLSupport.resolutionLabel(height: shortSide) ?? "原画"
                     let size = (playAddr["data_size"] as? NSNumber)?.int64Value
