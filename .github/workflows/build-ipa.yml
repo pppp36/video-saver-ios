@@ -28,7 +28,8 @@ jobs:
           "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
 
       - name: Generate project
-        run: "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+        run: |
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
       - name: Build and run unit tests
         run: |
