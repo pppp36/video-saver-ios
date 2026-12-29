@@ -33,7 +33,7 @@ enum MediaQuality: String, Codable, CaseIterable, Sendable {
 }
 
 /// 一个可下载的视频资源（清晰度变体）。
-struct VideoAsset: Codable, Identifiable, Sendable {
+struct VideoAsset: Codable, Identifiable, Equatable, Hashable, Sendable {
     let id: String
     let quality: MediaQuality
     let label: String
