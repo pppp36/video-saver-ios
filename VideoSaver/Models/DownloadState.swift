@@ -22,6 +22,11 @@ enum DownloadState: Equatable {
         }
     }
 
+    var isFailed: Bool {
+        if case .failed = self { return true }
+        return false
+    }
+
     var title: String {
         switch self {
         case .queued: return "等待中"

@@ -71,7 +71,7 @@ final class DownloadManager {
             saveToPhotos(task)
             return
         }
-        guard task.state == .failed || task.state == .cancelled else { return }
+        guard task.state.isFailed || task.state == .cancelled else { return }
         reset(task)
         run(task)
     }
@@ -117,7 +117,8 @@ final class DownloadManager {
 
     private func run(_ task: DownloadTask) {
         let job = Task { [weak self] in
-            await self?.perform(task)
+            guard let self else { return }
+            await self.perform(task)
         }
         jobs[task.id] = job
     }

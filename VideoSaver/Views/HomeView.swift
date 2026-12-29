@@ -83,8 +83,9 @@ struct HomeView: View {
         .padding(.top, 8)
     }
 
-    private func inputCard(_ vm: HomeViewModel) -> some View {
-        GlassCard(interactive: true) {
+    private func inputCard(_ viewModel: HomeViewModel) -> some View {
+        @Bindable var vm = viewModel
+        return GlassCard(interactive: true) {
             VStack(alignment: .leading, spacing: 12) {
                 TextField("粘贴视频链接…", text: $vm.inputText)
                     .textInputAutocapitalization(.never)
