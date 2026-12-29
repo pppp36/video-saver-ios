@@ -1,15 +1,15 @@
 import Foundation
 
-/// Instagram（Meta）解析器：仅使用官方 oEmbed 授权接口，返回公开元数据。
-/// oEmbed 不提供可直接下载的视频地址，因此结果为“仅元数据”，不伪造解析成功。
+/// Instagram 解析器：先尝试公开嵌入页面 `/embed/captioned/` 提取视频地址（无需登录）；
+/// 失败且配置了 Meta oEmbed 令牌时，回退为官方元数据（封面/标题/作者，无下载地址）。
 struct InstagramParser: VideoParser {
     let platform: Platform = .instagram
     private let accessToken: String
     private let client: NetworkClient
 
-    static let authHint = "Instagram 需要已授权的 Meta oEmbed 访问令牌。请在「设置 → 解析授权」中填入令牌（仅调用官方接口，不绕过登录或访问控制）。"
+    static let authHint = "Instagram 公开嵌入页解析失败。你也可以在「设置 → 解析授权」中填入 Meta oEmbed 访问令牌以获取公开元数据。"
 
-    init(accessToken: String, client: NetworkClient = NetworkClient()) {
+    init(accessToken: String = "", client: NetworkClient = NetworkClient()) {
         self.accessToken = accessToken
         self.client = client
     }
@@ -19,11 +19,46 @@ struct InstagramParser: VideoParser {
     }
 
     func parse(_ url: URL) async throws -> VideoInfo {
-        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !token.isEmpty else {
-            throw ParseError.authorizationRequired(platform: .instagram, hint: InstagramParser.authHint)
+        guard let target = InstagramParser.shortcode(from: url) else {
+            throw ParseError.invalidLink(platform: .instagram, reason: "无法从链接中识别 Instagram 帖子或 Reel 的短代码，请使用完整链接。")
         }
 
+        // 1) 公开嵌入页面（无需令牌）
+        if let info = try? await parseEmbed(kind: target.kind, code: target.code, original: url) {
+            return info
+        }
+
+        // 2) 官方 oEmbed 元数据（需要令牌）
+        let token = accessToken.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !token.isEmpty, let meta = try? await fetchOEmbed(url: url, token: token) {
+            return InstagramParser.makeVideoInfo(meta, sourceURL: url)
+        }
+
+        throw ParseError.unavailable(
+            platform: .instagram,
+            reason: "Instagram 没有返回公开的视频地址。该内容可能是私密账号、需要登录，或为图文帖子。请确认链接指向公开的 Reel/视频后重试。"
+        )
+    }
+
+    // MARK: - 网络
+
+    private func parseEmbed(kind: String, code: String, original: URL) async throws -> VideoInfo {
+        let embedURL = URL(string: "https://www.instagram.com/\(kind)/\(code)/embed/captioned/")!
+        var request = URLRequest(url: embedURL)
+        request.timeoutInterval = 20
+        request.setValue(UserAgents.desktopChrome, forHTTPHeaderField: "User-Agent")
+        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        request.setValue("zh-CN,zh;q=0.9,en;q=0.8", forHTTPHeaderField: "Accept-Language")
+        request.setValue("https://www.instagram.com/", forHTTPHeaderField: "Referer")
+        let (data, response) = try await client.raw(request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode),
+              let html = String(data: data, encoding: .utf8) else {
+            throw ParseError.unavailable(platform: .instagram, reason: "Instagram 嵌入页面请求失败。")
+        }
+        return try InstagramParser.parseEmbedHTML(html, original: original)
+    }
+
+    private func fetchOEmbed(url: URL, token: String) async throws -> InstagramOEmbedResponse {
         var components = URLComponents(string: "https://graph.facebook.com/v23.0/instagram_oembed")!
         components.queryItems = [
             URLQueryItem(name: "url", value: url.absoluteString),
@@ -32,32 +67,78 @@ struct InstagramParser: VideoParser {
         ]
         var request = URLRequest(url: components.url!)
         request.timeoutInterval = 20
-
         let (data, response) = try await client.raw(request)
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard (200..<300).contains(status) else {
+            throw ParseError.unavailable(platform: .instagram, reason: "Instagram oEmbed 请求失败。")
+        }
+        return try JSONDecoder().decode(InstagramOEmbedResponse.self, from: data)
+    }
 
-        if status == 401 || status == 403 {
-            throw ParseError.authorizationRequired(platform: .instagram, hint: "Instagram 访问令牌无效或已过期，请在「设置」中更新。")
+    // MARK: - 纯解析逻辑（可单测）
+
+    static func shortcode(from url: URL) -> (kind: String, code: String)? {
+        let path = url.path
+        guard let regex = try? NSRegularExpression(pattern: #"/(p|reel|reels|tv)/([A-Za-z0-9_-]{5,})"#) else { return nil }
+        let ns = path as NSString
+        guard let match = regex.firstMatch(in: path, options: [], range: NSRange(location: 0, length: ns.length)) else { return nil }
+        let raw = ns.substring(with: match.range(at: 1)).lowercased()
+        let kind = raw == "reels" ? "reel" : raw
+        return (kind: kind, code: ns.substring(with: match.range(at: 2)))
+    }
+
+    static func parseEmbedHTML(_ html: String, original: URL) throws -> VideoInfo {
+        guard let rawVideo = firstRegexGroup(in: html, pattern: #""video_url":"([^"]+)""#) else {
+            throw ParseError.unavailable(platform: .instagram, reason: "Instagram 嵌入页面未包含视频地址。")
         }
-        if status == 404 {
-            throw ParseError.unavailable(platform: .instagram, reason: "内容不存在、已删除或为私密内容。")
+        let videoString = HTMLSupport.unescapeJS(rawVideo)
+        guard let videoURL = URL(string: videoString), let scheme = videoURL.scheme?.lowercased(), scheme == "http" || scheme == "https" else {
+            throw ParseError.unavailable(platform: .instagram, reason: "Instagram 嵌入页面返回的视频地址无效。")
         }
-        if !(200..<300).contains(status) {
-            if let envelope = try? JSONDecoder().decode(InstagramErrorEnvelope.self, from: data) {
-                if envelope.isAuthError {
-                    throw ParseError.authorizationRequired(platform: .instagram, hint: "Instagram 访问令牌无效或已过期，请在「设置」中更新。")
-                }
-                if let message = envelope.error?.message {
-                    throw ParseError.unavailable(platform: .instagram, reason: message)
-                }
+
+        let thumbRaw = firstRegexGroup(in: html, pattern: #""display_url":"([^"]+)""#)
+        let thumb = thumbRaw.flatMap { URL(string: HTMLSupport.unescapeJS($0)) }.map(HTMLSupport.upgradeHTTPS)
+
+        var caption: String?
+        if let marker = html.range(of: "\"edge_media_to_caption\"") {
+            let tail = String(html[marker.lowerBound...])
+            if let rawCaption = firstRegexGroup(in: tail, pattern: #""text":"((?:[^"\\]|\\.)*)""#) {
+                caption = HTMLSupport.unescapeJS(rawCaption).trimmed.nonEmpty
             }
-            throw ParseError.unavailable(platform: .instagram, reason: "无法通过授权接口访问（HTTP \(status)）。")
         }
 
-        guard let object = try? JSONDecoder().decode(InstagramOEmbedResponse.self, from: data) else {
-            throw ParseError.invalidResponse(message: "服务返回了无法识别的数据。")
-        }
-        return InstagramParser.makeVideoInfo(object, sourceURL: url)
+        let username = firstRegexGroup(in: html, pattern: #""owner":\{"id":"[^"]*","username":"([^"]+)""#)
+            ?? firstRegexGroup(in: html, pattern: #""username":"([^"]+)""#)
+
+        let headers = ["User-Agent": UserAgents.desktopChrome, "Referer": "https://www.instagram.com/"]
+        let asset = VideoAsset(
+            quality: .fullHD1080,
+            label: "原画",
+            url: HTMLSupport.upgradeHTTPS(videoURL),
+            fileExtension: "mp4",
+            headers: headers
+        )
+
+        return VideoInfo(
+            platform: .instagram,
+            sourceURL: original,
+            title: caption ?? "Instagram 视频",
+            authorName: username ?? "Instagram 创作者",
+            authorHandle: username,
+            thumbnailURL: thumb,
+            durationSeconds: nil,
+            assets: [asset],
+            availability: .downloadable,
+            notice: "已通过 Instagram 公开嵌入页面解析，可直接保存视频。"
+        )
+    }
+
+    private static func firstRegexGroup(in text: String, pattern: String) -> String? {
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+        let ns = text as NSString
+        guard let match = regex.firstMatch(in: text, options: [], range: NSRange(location: 0, length: ns.length)),
+              match.numberOfRanges > 1 else { return nil }
+        return ns.substring(with: match.range(at: 1))
     }
 
     static func makeVideoInfo(_ object: InstagramOEmbedResponse, sourceURL: URL) -> VideoInfo {
@@ -73,7 +154,7 @@ struct InstagramParser: VideoParser {
             durationSeconds: nil,
             assets: [],
             availability: .metadataOnly,
-            notice: "Instagram oEmbed 仅返回公开元数据（封面、标题、作者），不包含可直接下载的视频地址。本应用不会绕过登录或 DRM。"
+            notice: "Instagram 嵌入页暂时不可用，仅通过官方 oEmbed 获取公开元数据（无下载地址）。"
         )
     }
 

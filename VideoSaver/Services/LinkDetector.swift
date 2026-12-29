@@ -74,11 +74,17 @@ enum LinkDetector {
         return .unknown
     }
 
-    /// 需要先展开重定向的短链接域名。
+    /// 需要先展开重定向的短链接。
     static func isShortLink(_ url: URL) -> Bool {
         guard let host = url.host?.lowercased() else { return false }
-        let short = ["t.co", "vm.tiktok.com", "vt.tiktok.com", "v.douyin.com", "vt.tiktok.com"]
-        return short.contains(host)
+        let short = ["t.co", "vm.tiktok.com", "vt.tiktok.com", "v.douyin.com"]
+        if short.contains(host) { return true }
+        // TikTok 的 https://www.tiktok.com/t/XXXX/ 形式短链
+        if (host == "tiktok.com" || host.hasSuffix(".tiktok.com")), url.path.hasPrefix("/t/") {
+            return true
+        }
+        // 抖音的 https://www.douyin.com/share/video/... 之外，v.douyin.com 已覆盖
+        return false
     }
 
     /// 规范化：统一升级为 https、小写 scheme/host，去掉片段，保留必要查询参数。

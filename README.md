@@ -17,14 +17,14 @@
 
 `VideoParser` 协议 + 四个实现：
 
-| 平台 | 解析器 | 授权方式 | 结果 |
+| 平台 | 解析器 | 解析方式 | 结果 |
 | --- | --- | --- | --- |
-| Instagram | `InstagramParser` | Meta oEmbed（需访问令牌） | 仅公开元数据 |
-| TikTok | `TikTokParser` | 官方公开 oEmbed | 仅公开元数据 |
-| 抖音 | `DouyinParser` | 无面向任意公开链接的授权接口 | 明确显示「暂不可用」 |
+| Instagram | `InstagramParser` | 公开嵌入页面（`/embed/captioned/`），失败可回退官方 oEmbed 元数据 | 可下载 MP4 |
+| TikTok | `TikTokParser` | 公开视频页 `__UNIVERSAL_DATA_FOR_REHYDRATION__`，失败回退 oEmbed | 可下载 MP4（无水印优先） |
+| 抖音 | `DouyinParser` | 公开分享页 `window._ROUTER_DATA` → 多码率 `play_addr`（playwm→play 去水印） | 可下载 MP4 |
 | X | `XParser` | 官方 API v2（需 Bearer Token） | 可下载 MP4 |
 
-所有解析器只调用官方接口，不抓取网页、不绕过登录验证、访问控制或 DRM；没有可用授权接口时如实显示暂不可用，而不是伪造解析成功。
+解析仅针对公开可访问的内容，不绕过登录验证、访问控制或 DRM；若平台要求登录/验证则如实提示失败。
 
 ## 技术栈
 

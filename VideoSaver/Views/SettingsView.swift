@@ -79,7 +79,7 @@ struct SettingsView: View {
         } header: {
             Text("解析授权")
         } footer: {
-            Text("本应用仅调用各平台官方接口：X 使用官方 API v2，Instagram 使用 Meta oEmbed。TikTok 仅使用公开 oEmbed 元数据，抖音暂无面向任意公开链接的授权解析接口（会显示「暂不可用」而非伪造结果）。本应用不抓取网页、不绕过登录验证、访问控制或 DRM。令牌仅保存在本机钥匙串中。")
+            Text("X 使用官方 API v2（需 Bearer Token）。Instagram / TikTok / 抖音通过公开分享页解析，无需令牌；若平台要求登录或验证，会如实提示失败。本应用不绕过 DRM，请仅保存你拥有或已获授权的内容。令牌仅保存在本机钥匙串中。")
         }
     }
 
@@ -100,7 +100,7 @@ struct SettingsView: View {
 
     private var aboutSection: some View {
         Section {
-            LabeledContent("版本", value: "1.0.0")
+            LabeledContent("版本", value: "1.0.1")
             LabeledContent("最低系统", value: "iOS 26")
             LabeledContent("架构", value: "SwiftUI · MVVM")
         } header: {

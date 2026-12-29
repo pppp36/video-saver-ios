@@ -1,24 +1,65 @@
 import Foundation
 
-/// 展开短链接（t.co / vm.tiktok.com / v.douyin.com 等）到最终地址，便于提取帖子 ID。
+/// 只跟随一次重定向并记录目标地址；不下载目标页面正文。
+final class RedirectProbe: NSObject, URLSessionTaskDelegate {
+    private let lock = NSLock()
+    private var redirectTarget: URL?
+    private let fallback: URL
+
+    init(fallback: URL) {
+        self.fallback = fallback
+    }
+
+    var resolved: URL {
+        lock.lock()
+        defer { lock.unlock() }
+        return redirectTarget ?? fallback
+    }
+
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        lock.lock()
+        if redirectTarget == nil { redirectTarget = request.url }
+        lock.unlock()
+        completionHandler(nil)
+    }
+}
+
+/// 展开短链接（t.co / vm.tiktok.com / v.douyin.com / tiktok.com/t/ 等）到最终地址。
 enum RedirectResolver {
 
-    static func resolveIfShort(_ url: URL, platform: Platform) async -> URL {
-        guard LinkDetector.isShortLink(url) else { return url }
+    static func resolveIfShort(_ url: URL, platform: Platform, depth: Int = 0) async -> URL {
+        guard LinkDetector.isShortLink(url), depth < 3 else { return url }
+
+        let probe = RedirectProbe(fallback: url)
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 12
+        config.timeoutIntervalForResource = 20
+        config.httpShouldSetCookies = false
+        let session = URLSession(configuration: config, delegate: probe, delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
 
         var request = URLRequest(url: url)
-        request.httpMethod = "HEAD"
-        request.timeoutInterval = 10
-        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.timeoutInterval = 12
+        request.httpMethod = "GET"
+        request.setValue(UserAgents.iPhoneSafari, forHTTPHeaderField: "User-Agent")
+        request.setValue("text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", forHTTPHeaderField: "Accept")
+        _ = try? await session.data(for: request)
 
-        do {
-            let (_, response) = try await URLSession.shared.data(for: request)
-            if let final = response.url {
-                // 只信任仍属于同一平台的最终地址，避免被重定向到无关页面。
-                return LinkDetector.detectPlatform(for: final) == platform ? final : url
+        let resolved = probe.resolved
+        if resolved != url {
+            if LinkDetector.detectPlatform(for: resolved) == platform {
+                if LinkDetector.isShortLink(resolved) {
+                    return await resolveIfShort(resolved, platform: platform, depth: depth + 1)
+                }
+                return resolved
             }
-        } catch {
-            // 展开失败则回退原始链接，交给解析器处理并给出明确错误。
+            return await resolveIfShort(resolved, platform: platform, depth: depth + 1)
         }
         return url
     }
