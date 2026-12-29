@@ -21,15 +21,14 @@ jobs:
 
       - name: Install xcodegen
         run: |
-          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
-          rm -rf /opt/xcodegen
-          unzip -o -q /tmp/xcodegen.zip -d /opt
-          chmod +x /opt/xcodegen/bin/xcodegen
-          echo "/opt/xcodegen/bin" >> "$GITHUB_PATH"
-          /opt/xcodegen/bin/xcodegen --version
+          curl -fsSL -o "$RUNNER_TEMP/xcodegen.zip" https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip
+          rm -rf "$RUNNER_TEMP/xcodegen"
+          unzip -o -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" --version
 
       - name: Generate project
-        run: /opt/xcodegen/bin/xcodegen generate
+        run: "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
 
       - name: Build and run unit tests
         run: |
